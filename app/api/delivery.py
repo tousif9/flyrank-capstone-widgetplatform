@@ -12,13 +12,13 @@ router = APIRouter(tags=["public (widget)"])
 JS = "application/javascript; charset=utf-8"
 
 
-@router.get("/widget.js")
+@router.api_route("/widget.js", methods=["GET", "HEAD"])  # HEAD: CDNs and link checkers use it
 def loader():
     return Response(delivery.loader_js(), media_type=JS,
                     headers={"Cache-Control": f"public, max-age={delivery.LOADER_MAX_AGE}"})
 
 
-@router.get("/static/widget.{version}.js")
+@router.api_route("/static/widget.{version}.js", methods=["GET", "HEAD"])
 def bundle(version: str):
     code, current = delivery.bundle()
     if version != current:
@@ -27,7 +27,7 @@ def bundle(version: str):
                     headers={"Cache-Control": f"public, max-age={delivery.BUNDLE_MAX_AGE}, immutable"})
 
 
-@router.get("/widgets/{widget_id}/config")
+@router.api_route("/widgets/{widget_id}/config", methods=["GET", "HEAD"])
 def config(widget_id: str, request: Request):
     with get_pool().connection() as conn:
         widget = widgets_repo.get_active_public(conn, widget_id)

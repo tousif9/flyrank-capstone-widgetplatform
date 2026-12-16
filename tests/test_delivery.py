@@ -39,3 +39,11 @@ def test_config_changes_after_an_edit_and_hides_inactive_widgets(client, make_wi
     client.patch(f"/api/widgets/{w['id']}", json={"is_active": False}, headers=A)
     r = client.get(f"/widgets/{w['id']}/config")
     assert r.status_code == 404 and r.headers["cache-control"] == "no-store"
+
+
+def test_head_requests_work_like_get_without_a_body(client, make_widget):
+    w = make_widget()
+    for path in ("/health", "/widget.js?id=x", f"/widgets/{w['id']}/config"):
+        r = client.head(path)
+        assert r.status_code == 200 and r.content == b"", path
+    assert client.head("/widget.js").headers["cache-control"] == "public, max-age=300"

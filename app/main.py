@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
     def index():
         return {"name": "Widget & Lead-Capture Platform", "docs": "/docs", "dashboard": "/dashboard", "health": "/health"}
 
-    @app.get("/health", tags=["ops"])
+    @app.api_route("/health", methods=["GET", "HEAD"], tags=["ops"])  # uptime monitors often use HEAD
     def health():
         return {"status": "ok"}
 
