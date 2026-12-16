@@ -47,7 +47,7 @@ def install_error_handlers(app: FastAPI) -> None:
         if any(e.get("type") == "json_invalid" for e in errors):
             return JSONResponse(error_body("invalid_json", "The request body is not valid JSON."), 400)
         return JSONResponse(
-            error_body("validation_error", "The request body is invalid.", _readable(errors)), 422
+            error_body("validation_error", "The request is invalid.", _readable(errors)), 422
         )
 
     @app.exception_handler(StarletteHTTPException)

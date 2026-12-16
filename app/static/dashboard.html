@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lead dashboard</title>
+<style>
+  :root { --c: #0f766e; --line: #e5e7eb; --muted: #6b7280; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; background: #f8fafc; }
+  header { background: #0b2f2b; color: #fff; padding: 14px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0 auto 0 0; }
+  header input { padding: 7px 10px; border-radius: 6px; border: 0; width: 290px; font: inherit; }
+  header select, header button { padding: 7px 10px; border-radius: 6px; border: 0; font: inherit; }
+  header button { background: #5eead4; color: #0b2f2b; font-weight: 600; cursor: pointer; }
+  main { max-width: 1150px; margin: 0 auto; padding: 20px 24px 60px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card b { display: block; font-size: 24px; }
+  .card span { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; overflow-x: auto; }
+  h2 { font-size: 14px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; color: #374151; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: 6px; }
+  .bar { flex: 1; background: var(--c); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+  .bar:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; white-space: nowrap; }
+  .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .muted { color: var(--muted); }
+  .err { color: #b91c1c; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lead dashboard</h1>
+  <input id="key" type="password" placeholder="Tenant API key (wk_...)" autocomplete="off" aria-label="Tenant API key">
+  <select id="days" aria-label="Range"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select>
+  <button id="load" type="button">Load</button>
+</header>
+<main>
+  <p id="status" class="muted">Paste a tenant API key and press Load. After <code>python -m app.seed</code>: <code>wk_demo_alpha_0000000000000000</code></p>
+  <div id="out" hidden>
+    <div class="cards" id="cards"></div>
+    <div class="grid">
+      <section><h2>Submissions per day (UTC)</h2><div class="bars" id="bars"></div><div class="axis" id="axis"></div></section>
+      <section><h2>By country</h2><table id="countries"></table></section>
+    </div>
+    <section><h2>By widget</h2><table id="widgets"></table></section>
+    <section><h2>Latest submissions</h2><table id="subs"></table></section>
+    <section><h2>Alerts</h2><table id="alerts"></table></section>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  try { $("key").value = sessionStorage.getItem("wp_key") || ""; } catch (e) {}
+
+  function cell(row, text, cls) { var td = row.insertCell(); td.textContent = text == null ? "" : String(text); if (cls) td.className = cls; return td; }
+  function table(el, headers, rows) {
+    el.textContent = "";
+    var h = el.createTHead().insertRow();
+    headers.forEach(function (t) { var th = document.createElement("th"); th.textContent = t; h.appendChild(th); });
+    var b = el.createTBody();
+    if (!rows.length) { cell(b.insertRow(), "Nothing yet.", "muted").colSpan = headers.length; return; }
+    rows.forEach(function (r) { var tr = b.insertRow(); r.forEach(function (v, i) { cell(tr, v, typeof v === "number" ? "n" : ""); }); });
+  }
+  function when(iso) { return iso ? new Date(iso).toLocaleString() : ""; }
+
+  function api(path) {
+    return fetch(path, { headers: { Authorization: "Bearer " + $("key").value.trim() } }).then(function (r) {
+      return r.json().then(function (d) { if (!r.ok) throw new Error((d.error && d.error.message) || r.status); return d; });
+    });
+  }
+
+  function load() {
+    try { sessionStorage.setItem("wp_key", $("key").value.trim()); } catch (e) {}
+    $("status").className = "muted"; $("status").textContent = "Loading...";
+    Promise.all([api("/api/stats?days=" + $("days").value), api("/api/submissions?limit=25")]).then(function (res) {
+      var s = res[0], subs = res[1].items;
+      $("status").textContent = ""; $("out").hidden = false;
+      $("cards").textContent = "";
+      [[s.total_submissions, "submissions (" + s.range_days + " days)"], [s.by_widget.length, "widgets"],
+       [s.spam_blocked, "spam blocked"], [s.geo_coverage == null ? "n/a" : Math.round(s.geo_coverage * 100) + "%", "with location"]]
+        .forEach(function (c) { var d = document.createElement("div"); d.className = "card"; var b = document.createElement("b"); b.textContent = c[0]; var sp = document.createElement("span"); sp.textContent = c[1]; d.append(b, sp); $("cards").appendChild(d); });
+      var max = Math.max.apply(null, s.by_day.map(function (d) { return d.count; }).concat([1]));
+      $("bars").textContent = "";
+      s.by_day.forEach(function (d) { var bar = document.createElement("div"); bar.className = "bar"; bar.style.height = (d.count / max * 100) + "%"; bar.setAttribute("data-tip", d.date + ": " + d.count); $("bars").appendChild(bar); });
+      $("axis").textContent = ""; [s.by_day[0].date, s.by_day[s.by_day.length - 1].date].forEach(function (t) { var sp = document.createElement("span"); sp.textContent = t; $("axis").appendChild(sp); });
+      table($("countries"), ["Country", "Submissions"], s.by_country.map(function (c) { return [c.country, c.count]; }));
+      table($("widgets"), ["Widget", "Title", "Type", "Submissions", "Last"], s.by_widget.map(function (w) { return [w.widget_id, w.title, w.type, w.count, when(w.last_submission_at)]; }));
+      table($("subs"), ["Received", "Widget", "Fields", "Location", "Geo via", "Email sent"], subs.map(function (x) {
+        return [when(x.created_at), x.widget_id, Object.keys(x.data).map(function (k) { return k + ": " + x.data[k]; }).join(" | "),
+                [x.city, x.country].filter(Boolean).join(", ") || "Unknown", x.geo_provider || "none", x.notified_at ? "yes" : "not yet"];
+      }));
+      table($("alerts"), ["When", "Kind", "Message"], s.recent_alerts.map(function (a) { return [when(a.created_at), a.kind, a.message]; }));
+    }).catch(function (e) { $("out").hidden = true; $("status").className = "err"; $("status").textContent = "Could not load: " + e.message; });
+  }
+  $("load").addEventListener("click", load);
+  $("days").addEventListener("change", function () { if ($("key").value) load(); });
+  $("key").addEventListener("keydown", function (e) { if (e.key === "Enter") load(); });
+  if ($("key").value) load();
+})();
+</script>
+</body>
+</html>

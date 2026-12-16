@@ -17,7 +17,7 @@ def get_pool() -> ConnectionPool:
             get_settings().database_url,
             min_size=1,
             max_size=10,
-            kwargs={"row_factory": dict_row},
+            kwargs={"row_factory": dict_row, "options": "-c timezone=UTC"},  # timestamps come back in UTC
             open=True,
         )
     return _pool
