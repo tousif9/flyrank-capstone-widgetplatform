@@ -23,8 +23,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://widgets:widgets@localhost:5432/widgets_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -35,7 +35,7 @@ jobs:
     name: docker compose up + seed + acceptance probes
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Boot the whole system with the documented run command
         run: docker compose up --build -d --wait --wait-timeout 180
       - name: Seed demo data
