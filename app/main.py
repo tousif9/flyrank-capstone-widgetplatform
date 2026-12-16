@@ -1,0 +1,34 @@
+"""App factory: wires middleware, error handlers and the three request paths together."""
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.api import widgets
+from app.db import close_pool
+from app.errors import install_error_handlers
+from app.migrate import migrate
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    migrate()
+    yield
+    close_pool()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Widget & Lead-Capture Platform", version="1.0.0", lifespan=lifespan)
+    install_error_handlers(app)
+    app.include_router(widgets.router)
+
+    @app.get("/health", tags=["ops"])
+    def health():
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
