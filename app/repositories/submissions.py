@@ -39,3 +39,15 @@ def get_for_notification(conn, submission_id) -> dict | None:
 
 def mark_notified(conn, submission_id) -> None:
     conn.execute("UPDATE submissions SET notified_at = now() WHERE id = %s AND notified_at IS NULL", (submission_id,))
+
+
+def insert_seed(conn, *, widget_id: str, tenant_id, data: dict, key: str, place, created_at) -> None:
+    """Seed helper: a historical submission, already notified (so the worker sends nothing for it)."""
+    conn.execute(
+        """INSERT INTO submissions (widget_id, tenant_id, data, origin, idempotency_key, country,
+                                    country_code, city, geo_provider, notified_at, created_at)
+           VALUES (%s, %s, %s, 'http://localhost:5500', %s, %s, %s, %s, %s, %s, %s)
+           ON CONFLICT (widget_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING""",
+        (widget_id, tenant_id, Jsonb(data), key, place[0] if place else None, place[1] if place else None,
+         place[2] if place else None, "seed" if place else None, created_at, created_at),
+    )

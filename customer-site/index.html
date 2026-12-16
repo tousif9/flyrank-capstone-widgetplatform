@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Kuching Coffee Roasters (demo customer site)</title>
+  <style>
+    body { margin: 0; font: 17px/1.6 Georgia, serif; color: #2b2118; background: #faf6f1; }
+    header { background: #2b2118; color: #faf6f1; padding: 48px 24px; text-align: center; }
+    header h1 { margin: 0; font-size: 38px; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 24px 120px; }
+    .note { font: 13px/1.5 system-ui, sans-serif; background: #fff7d6; border: 1px solid #ecd98b; padding: 10px 14px; border-radius: 8px; }
+    code { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Kuching Coffee Roasters</h1>
+    <p>Small-batch beans from Borneo, roasted every Thursday.</p>
+  </header>
+  <main>
+    <p class="note">
+      Demo customer website, served from <strong>http://localhost:5500</strong>. The API lives on
+      <strong>http://localhost:8000</strong>: a different origin. Everything below the line was added with
+      two one-line snippets: <code>&lt;script src="http://localhost:8000/widget.js?id=…" async&gt;&lt;/script&gt;</code>.
+    </p>
+    <h2>This week's roast</h2>
+    <p>Our Sarawak Liberica is back: bold, fruity and a little smoky. Want first pick of every batch?</p>
+    <hr>
+
+    <!-- Widget 1: inline signup form, rendered right here -->
+    <script src="http://localhost:8000/widget.js?id=wgt_demo_signup" async></script>
+
+    <h2>Visit us</h2>
+    <p>Open Tuesday to Sunday, 8 am to 4 pm, near the Waterfront. Questions? Use the button in the corner.</p>
+
+    <!-- Widget 2: contact form as a popover button in the bottom-right corner -->
+    <script src="http://localhost:8000/widget.js?id=wgt_demo_contact" async></script>
+  </main>
+</body>
+</html>

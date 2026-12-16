@@ -52,3 +52,18 @@ def get_active_public(conn, widget_id: str) -> dict | None:
     return conn.execute(
         f"SELECT {COLUMNS} FROM widgets WHERE id = %s AND is_active", (widget_id,)
     ).fetchone()
+
+
+def upsert_fixed(conn, tenant_id, widget_id: str, w: dict) -> None:
+    """Seed helper: create or reset a widget with a known id."""
+    conn.execute(
+        """INSERT INTO widgets (id, tenant_id, type, title, description, fields, button_text, display,
+                               allowed_origins, is_active)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true)
+           ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, type = EXCLUDED.type,
+               title = EXCLUDED.title, description = EXCLUDED.description, fields = EXCLUDED.fields,
+               button_text = EXCLUDED.button_text, display = EXCLUDED.display,
+               allowed_origins = EXCLUDED.allowed_origins, is_active = true, updated_at = now()""",
+        (widget_id, tenant_id, w["type"], w["title"], w["description"], Jsonb(w["fields"]),
+         w["button_text"], Jsonb(w["display"]), w["allowed_origins"]),
+    )
