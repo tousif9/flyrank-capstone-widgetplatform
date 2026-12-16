@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import widgets
+from app.api import dev, public, widgets
 from app.db import close_pool
 from app.errors import install_error_handlers
+from app.middleware import PublicCORSMiddleware
 from app.migrate import migrate
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -22,7 +23,10 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(title="Widget & Lead-Capture Platform", version="1.0.0", lifespan=lifespan)
     install_error_handlers(app)
+    app.add_middleware(PublicCORSMiddleware)
+    app.include_router(public.router)
     app.include_router(widgets.router)
+    app.include_router(dev.router)
 
     @app.get("/health", tags=["ops"])
     def health():

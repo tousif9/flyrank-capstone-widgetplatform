@@ -123,3 +123,30 @@ class EmbedOut(BaseModel):
     widget_id: str
     snippet: str
     script_url: str
+
+
+class SubmissionIn(Strict):
+    """The envelope a widget POSTs. Field values are checked against the widget's own definition later."""
+    widget_id: str = Field(pattern=r"^wgt_[a-z0-9_]{1,40}$")
+    fields: dict[str, str] = Field(max_length=20)
+    website: str = Field(default="", max_length=500)  # the honeypot
+
+    @field_validator("fields")
+    @classmethod
+    def _keys(cls, v: dict[str, str]) -> dict[str, str]:
+        for key in v:
+            if len(key) > 32:
+                raise ValueError("field names are at most 32 characters")
+        return v
+
+
+class SubmissionAccepted(BaseModel):
+    status: Literal["received"] = "received"
+    id: str
+    replayed: bool = False
+
+
+class ChaosUpdate(Strict):
+    geo_a_down: bool | None = None
+    geo_b_down: bool | None = None
+    email_fail: bool | None = None
