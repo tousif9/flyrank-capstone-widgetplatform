@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Boot the whole system with the documented run command
-        run: docker compose up --build -d --wait --wait-timeout 180 db api mailpit customer-site && docker compose up -d worker
+        run: docker compose up --build -d --wait --wait-timeout 180
       - name: Seed demo data
         run: docker compose exec -T api python -m app.seed
       - name: Run the six acceptance probes

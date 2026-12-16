@@ -1,0 +1,70 @@
+# Submission manifest for the evaluator. Every command runs from the repository root.
+name: Embeddable Widget & Lead-Capture Platform
+repo: https://github.com/tousif9/flyrank-capstone-widgetplatform
+lane: python
+
+run: docker compose up --build -d --wait        # Postgres, API, worker, Mailpit, customer site; returns when healthy
+seed: docker compose exec -T api python -m app.seed
+test: docker compose exec -T api pytest -q        # 53 tests, separate widgets_test database
+probe: docker compose exec -T api python scripts/probes.py   # the 6 acceptance probes, exits 1 on any FAIL
+stop: docker compose down -v
+
+base_url: http://localhost:8000
+customer_site_url: http://localhost:5500           # second origin that embeds two widgets
+mail_ui_url: http://localhost:8025                  # Mailpit: notification emails
+dashboard_url: http://localhost:8000/dashboard
+openapi_url: http://localhost:8000/docs
+
+auth:
+  header: "Authorization: Bearer <key>"
+  tenant_a_key: wk_demo_alpha_0000000000000000     # created by the seed (local demo value)
+  tenant_b_key: wk_demo_beta_00000000000000000      # second tenant, for isolation probes
+  operator_token: dev-operator-token                # chaos switches only
+
+seeded_widgets:
+  tenant_a: [wgt_demo_signup, wgt_demo_contact]
+  tenant_b: [wgt_beta_waitlist]
+
+chaos_switches:                                     # PUT {base_url}/api/dev/chaos with the operator token
+  disable_geo_provider_a: '{"geo_a_down": true}'
+  disable_both_geo_providers: '{"geo_a_down": true, "geo_b_down": true}'
+  make_email_side_effect_throw: '{"email_fail": true}'
+  reset: '{"geo_a_down": false, "geo_b_down": false, "email_fail": false}'
+
+endpoints:
+  health:            {method: GET,     path: /health}
+  widgets_create:    {method: POST,    path: /api/widgets, auth: tenant}
+  widgets_list:      {method: GET,     path: /api/widgets, auth: tenant}
+  widget_get:        {method: GET,     path: "/api/widgets/{id}", auth: tenant}
+  widget_update:     {method: PATCH,   path: "/api/widgets/{id}", auth: tenant}
+  widget_delete:     {method: DELETE,  path: "/api/widgets/{id}", auth: tenant}
+  widget_embed:      {method: GET,     path: "/api/widgets/{id}/embed", auth: tenant}
+  loader_script:     {method: GET,     path: "/widget.js?id={id}"}
+  bundle:            {method: GET,     path: "/static/widget.{version}.js"}
+  widget_config:     {method: GET,     path: "/widgets/{id}/config"}
+  submit_preflight:  {method: OPTIONS, path: /submissions}
+  submit:            {method: POST,    path: /submissions, headers: [Content-Type, Idempotency-Key]}
+  dashboard_submissions: {method: GET, path: "/api/submissions?widget_id=&limit=&before=", auth: tenant}
+  dashboard_stats:   {method: GET,     path: "/api/stats?days=14&widget_id=", auth: tenant}
+  dashboard_alerts:  {method: GET,     path: /api/alerts, auth: tenant}
+  chaos:             {method: PUT,     path: /api/dev/chaos, auth: operator}
+
+probes:
+  - id: 1
+    does: POST a valid submission with Origin http://localhost:5500 to wgt_demo_signup
+    expect: 201, Access-Control-Allow-Origin *, row visible in GET /api/submissions
+  - id: 2
+    does: POST broken JSON, and a 20 KB body
+    expect: 400 invalid_json and 413 payload_too_large, JSON error bodies, never 500
+  - id: 3
+    does: 15 rapid POSTs to wgt_demo_contact
+    expect: 429 with Retry-After after 5; another widget right after -> 201; same widget after Retry-After -> 201
+  - id: 4
+    does: chaos geo_a_down, POST; then geo_b_down too, POST
+    expect: first row geo_provider = second provider; second row stored with no geo
+  - id: 5
+    does: chaos email_fail, POST
+    expect: 201 and stored; worker retries 4 times, then an alert in GET /api/alerts
+  - id: 6
+    does: POST with the honeypot field "website" filled
+    expect: 201 (silent), nothing stored, spam_blocked +1 in /api/stats
