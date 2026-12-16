@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Test suite (pytest + Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: widgets
+          POSTGRES_PASSWORD: widgets
+          POSTGRES_DB: widgets_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U widgets" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://widgets:widgets@localhost:5432/widgets_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -v
+
+  acceptance:
+    name: docker compose up + seed + acceptance probes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot the whole system with the documented run command
+        run: docker compose up --build -d --wait --wait-timeout 180 db api mailpit customer-site && docker compose up -d worker
+      - name: Seed demo data
+        run: docker compose exec -T api python -m app.seed
+      - name: Run the six acceptance probes
+        run: docker compose exec -T api python scripts/probes.py
+      - name: Run the test suite inside the container too
+        run: docker compose exec -T api pytest -q
+      - name: Check the API from the host (as a browser would)
+        run: |
+          curl -fsS http://localhost:8000/health
+          curl -fsSI "http://localhost:8000/widget.js?id=wgt_demo_signup" | grep -i cache-control
+          curl -fsS http://localhost:5500/ | grep -q "widget.js?id=wgt_demo_signup"
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color --tail=200 api worker
+      - name: Shut down
+        if: always()
+        run: docker compose down -v
