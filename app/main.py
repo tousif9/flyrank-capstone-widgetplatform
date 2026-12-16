@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import dev, public, widgets
+from app.api import delivery, dev, public, widgets
 from app.db import close_pool
 from app.errors import install_error_handlers
 from app.middleware import PublicCORSMiddleware
@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.add_middleware(PublicCORSMiddleware)
     app.include_router(public.router)
+    app.include_router(delivery.router)
     app.include_router(widgets.router)
     app.include_router(dev.router)
 
